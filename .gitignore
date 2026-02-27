@@ -24,6 +24,10 @@
 # Secrets
 appsettings.json
 
+# Environment variables
+.env
+.env.*
+
 # Flutter
 # Miscellaneous
 *.class
@@ -101,3 +105,4 @@ yarn.lock
 !**/ios/**/default.perspectivev3
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 .obsidian/workspace.json
+gobackend/stuff.exe

@@ -1,8 +1,16 @@
 import 'package:get_it/get_it.dart';
-import '../../data/datasources/weather_remote_datasource.dart';
-import '../../data/repositories/weather_repository_impl.dart';
-import '../../domain/repositories/weather_repository.dart';
-import '../../features/weather/bloc/weather_bloc.dart';
+import '../../data/repositories/ticket_repository.dart';
+import '../../features/tickets/bloc/tickets_bloc.dart';
+import '../../features/messaging/bloc/messaging_bloc.dart';
+import '../../data/datasources/shift_remote_datasource.dart';
+import '../../data/datasources/absence_request_remote_datasource.dart';
+import '../../data/datasources/messaging_remote_datasource.dart';
+import '../../core/services/messaging_websocket_service.dart';
+import '../../data/repositories/shift_repository_impl.dart';
+import '../../data/repositories/absence_request_repository_impl.dart';
+import '../../domain/repositories/shift_repository.dart';
+import '../../domain/repositories/absence_request_repository.dart';
+import '../../features/auth/bloc/auth_bloc.dart';
 import '../api/api_client.dart';
 
 /// Dependency Injection Container
@@ -49,10 +57,24 @@ Future<void> setupDependencyInjection() async {
   // Data Sources
   // ============================================================
   // Remote data sources
-  getIt.registerLazySingleton<WeatherRemoteDataSource>(
-    () => WeatherRemoteDataSourceImpl(
+  getIt.registerLazySingleton<ShiftRemoteDataSource>(
+    () => ShiftRemoteDataSource(
       apiClient: getIt<ApiClient>(),
     ),
+  );
+
+  getIt.registerLazySingleton<AbsenceRequestRemoteDataSource>(
+    () => AbsenceRequestRemoteDataSource(
+      apiClient: getIt<ApiClient>(),
+    ),
+  );
+
+  // messaging data source + websocket service
+  getIt.registerLazySingleton<MessagingRemoteDataSource>(
+    () => MessagingRemoteDataSource(),
+  );
+  getIt.registerLazySingleton<MessagingWebSocketService>(
+    () => MessagingWebSocketService(),
   );
 
   // TODO: Tilføj local data source her når I implementerer caching
@@ -63,15 +85,21 @@ Future<void> setupDependencyInjection() async {
   // ============================================================
   // Repositories
   // ============================================================
-  // Registrer som interface type (WeatherRepository)
-  // så BLoC kun afhænger af interface, ikke implementation
-  getIt.registerLazySingleton<WeatherRepository>(
-    () => WeatherRepositoryImpl(
-      remoteDataSource: getIt<WeatherRemoteDataSource>(),
-      // localDataSource: getIt<WeatherLocalDataSource>(), // når caching tilføjes
+  // Registrer som interface type
+  // så de kun afhænger af interface, ikke implementation
+  getIt.registerLazySingleton<ShiftRepository>(
+    () => ShiftRepositoryImpl(
+      remoteDataSource: getIt<ShiftRemoteDataSource>(),
     ),
   );
 
+  getIt.registerLazySingleton<AbsenceRequestRepository>(
+    () => AbsenceRequestRepositoryImpl(
+      remoteDataSource: getIt<AbsenceRequestRemoteDataSource>(),
+    ),
+  );
+
+  getIt.registerLazySingleton<TicketRepository>(() => TicketRepository());
   // TODO: Tilføj flere repositories her efterhånden:
   // getIt.registerLazySingleton<UserRepository>(
   //   () => UserRepositoryImpl(
@@ -84,18 +112,32 @@ Future<void> setupDependencyInjection() async {
   // ============================================================
   // Factory fordi vi vil have ny instance hver gang
   // (BLoCs skal ikke deles mellem widgets)
-  getIt.registerFactory<WeatherBloc>(
-    () => WeatherBloc(
-      repository: getIt<WeatherRepository>(),
+  getIt.registerFactory<MessagingBloc>(
+    () => MessagingBloc(
+      dataSource: getIt<MessagingRemoteDataSource>(),
+      wsService: getIt<MessagingWebSocketService>(),
     ),
   );
 
+  getIt.registerFactory<TicketsBloc>(
+    () => TicketsBloc(repository: getIt<TicketRepository>()),
+  );
   // TODO: Tilføj flere BLoCs her efterhånden:
   // getIt.registerFactory<LoginBloc>(
   //   () => LoginBloc(
   //     authRepository: getIt<AuthRepository>(),
   //   ),
   // );
+}
+
+/// Setup auth interceptor with AuthBloc
+/// 
+/// Called from main.dart after AuthBloc is created to inject
+/// the current token provider.
+void setupAuthInterceptor(AuthBloc authBloc) {
+  getIt<ApiClient>().addAuthInterceptor(
+    () async => authBloc.currentToken,
+  );
 }
 
 /// Reset dependency injection
